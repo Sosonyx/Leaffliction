@@ -38,20 +38,18 @@ def group_by_plant(counts):
 
 
 def show_distribution(plants):
-    _, axes = plt.subplots(len(plants), 2, squeeze=False,
-                             figsize=(14, 5 * len(plants)))
-
-    for row, (plant, counts) in enumerate(plants.items()):
-        names = list(counts.keys())
+    _, axes = plt.subplots(len(plants), 2, squeeze=False, figsize=(14, 5 * len(plants)))
+    for row, (plant, counts) in enumerate(plants.items()): # Apple and Grape
+        names = list(counts.keys()) # Apple_scab, Apple_black_rot, ...
         values = list(counts.values())
-        colors = COLORS[:len(names)]
         left, right = axes[row]
 
-        left.pie(values, labels=names, colors=colors, autopct='%1.1f%%')
-        left.set_title(f'{plant} class distribution')
+        left.pie(values, labels=names, colors=COLORS, autopct='%1.1f%%')
+        left.set_title(f'{plant} distribution')
 
-        right.bar(names, values, color=colors)
-        right.set_title(f'{plant} number of images')
+        bars = right.bar(names, values, color=COLORS)
+        right.bar_label(bars)
+        right.set_title(f'{plant}s: number of images')
         right.tick_params(axis='x', rotation=20)
 
     plt.tight_layout()
@@ -70,10 +68,6 @@ def main():
         sys.exit(f'Error: no image found in {root}')
 
     plants = group_by_plant(counts)
-    for plant, plant_counts in plants.items():
-        print(f'{plant}:')
-        for folder_name, number in plant_counts.items():
-            print(f'  {folder_name:<20} {number}')
     show_distribution(plants)
 
 
