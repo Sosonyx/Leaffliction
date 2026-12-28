@@ -6,26 +6,28 @@ import matplotlib.pyplot as plt
 
 IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png')
 
-COLORS =    ['#257de0', '#f47230', '#00b894', '#f2a600',
-            '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
+COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600',
+          '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
+
 
 # For each folder we check if it contains images and count them
 # "counts" is a dictionary where the key is the folder name
 #   and the value is the number of images in that folder
 def count_images(root):
     counts = {}
-    for folder, _, files in os.walk(root): 
+    for folder, _, files in os.walk(root):
         images = []
         for file in files:
             if file.lower().endswith(IMAGE_EXTENSIONS):
                 images.append(file)
         if images:
-            folder_name = os.path.basename(folder) # For example, "Apple_scab"
+            folder_name = os.path.basename(folder)  # For example, "Apple_scab"
             counts[folder_name] = counts.get(folder_name, 0) + len(images)
     return counts
 
+
 # We extract the plant name from the folder name and group the counts by plant
-# plants is a dictionary where the key is the plant name (apple or grape) 
+# plants is a dictionary where the key is the plant name (apple or grape)
 #   and the value is another dictionary
 def group_by_plant(counts):
     plants = {}
@@ -38,9 +40,10 @@ def group_by_plant(counts):
 
 
 def show_distribution(plants):
-    _, axes = plt.subplots(len(plants), 2, squeeze=False, figsize=(14, 5 * len(plants)))
-    for row, (plant, counts) in enumerate(plants.items()): # Apple and Grape
-        names = list(counts.keys()) # Apple_scab, Apple_black_rot, ...
+    _, axes = plt.subplots(len(plants), 2, squeeze=False,
+                           figsize=(14, 5 * len(plants)))
+    for row, (plant, counts) in enumerate(plants.items()):  # Apple and Grape
+        names = list(counts.keys())  # Apple_scab, Apple_black_rot, ...
         values = list(counts.values())
         left, right = axes[row]
 
