@@ -1,0 +1,10 @@
+torch
+torchvision
+opencv-python
+matplotlib
+numpy
+pillow
+flake8
+# Intel Macs only have old versions of torch, which need numpy 1
+numpy<2; sys_platform == "darwin" and platform_machine == "x86_64"
+opencv-python<4.12; sys_platform == "darwin" and platform_machine == "x86_64"

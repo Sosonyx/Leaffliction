@@ -24,16 +24,15 @@ TO_TENSOR = transforms.Compose([
 ])
 
 
-# 'image (1).JPG' -> True, 'image (1)_flip.JPG' -> False
+# 'image (1).JPG' -> True  'image (1)_flip.JPG' -> False
 def is_original(file):
     name = os.path.splitext(file)[0]
     return name.split('_')[-1] not in AUGMENTATIONS
 
 
-# Step 1: copy 80% of each class in <output>/train
-#   and 20% in <output>/validation
-# Only the original images are used: an augmented copy of a validation image
-#   in the training set would be cheating
+# copy 80% of each class in <output>/train
+# and 20% in <output>/validation
+# Only the original images are used we don't want to copy the augmented images
 def split_images(root, output):
     for folder, _, files in os.walk(root):
         images = []
@@ -42,9 +41,12 @@ def split_images(root, output):
                 images.append(file)
         if not images:
             continue
+        if len(images) < 2:
+            print(f'{folder} ignored: at least 2 images are needed')
+            continue
 
         random.shuffle(images)
-        nb_validation = round(len(images) * VALIDATION_PART)
+        nb_validation = max(1, round(len(images) * VALIDATION_PART))
         parts = {'validation': images[:nb_validation],
                  'train': images[nb_validation:]}
 
@@ -52,6 +54,7 @@ def split_images(root, output):
         for part, part_images in parts.items():
             destination = os.path.join(output, part, class_name)
             os.makedirs(destination, exist_ok=True)
+            # copy the original image into the train or validation folder
             for image in part_images:
                 shutil.copy(os.path.join(folder, image), destination)
 
@@ -74,7 +77,7 @@ def build_model(nb_classes):
         block(128, 256),           # 16x16 -> 8x8
         nn.AdaptiveAvgPool2d(1),   # 8x8 -> 1 number per filter
         nn.Flatten(),
-        nn.Dropout(0.3),           # against overfitting
+        nn.Dropout(0.3),           # against overfitting: drops random values
         nn.Linear(256, nb_classes),  # 256 numbers -> 1 score per class
     )
 
@@ -87,12 +90,11 @@ def get_device():
     return 'cpu'
 
 
-# Step 3: the same loop as a linear regression, with batches of images
 def train_model(model, dataset, epochs, device):
     loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True)
     criterion = nn.CrossEntropyLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
-    # The learning rate decreases slowly from 0.001 to 0
+    # Big steps at the beginning, smaller and smaller until the end
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
 
     model.train()
@@ -109,13 +111,13 @@ def train_model(model, dataset, epochs, device):
 
             total_loss += loss.item() * len(labels)
             correct += (scores.argmax(1) == labels).sum().item()
-        scheduler.step()  # smaller steps at the next epoch
+        scheduler.step()
         print(f'Epoch {epoch + 1}/{epochs}: '
               f'loss {total_loss / len(dataset):.4f}, '
               f'train accuracy {correct / len(dataset):.2%}', flush=True)
 
 
-# Step 4: count the good answers on images the model has never seen
+# Count the good answers on images the model has never seen
 def evaluate(model, dataset, device):
     correct = 0
     model.eval()
@@ -142,7 +144,6 @@ def main():
     args = parse_arguments()
     if not os.path.isdir(args.directory):
         sys.exit(f'Error: {args.directory} is not a directory')
-    # Never overwrite learnings: the zip must match signature.txt
     if os.path.exists(args.output) or os.path.exists(args.output + '.zip'):
         sys.exit(f'Error: {args.output} already exists, '
                  'remove it or choose another name with -o')
@@ -155,20 +156,18 @@ def main():
     split_images(args.directory, args.output)
     if not os.path.isdir(train_folder):
         sys.exit(f'Error: no image found in {args.directory}')
-    augmentation(train_folder)  # Step 2: balance the training set only
+    augmentation(train_folder)
 
     train_set = ImageFolder(train_folder, TO_TENSOR)
-    validation_set = ImageFolder(validation_folder, TO_TENSOR,
-                                 allow_empty=True)
+    validation_set = ImageFolder(validation_folder, TO_TENSOR)
 
     device = get_device()
     print(f'\nTraining on {len(train_set)} images ({device})')
     model = build_model(len(train_set.classes)).to(device)
     train_model(model, train_set, args.epochs, device)
 
-    if len(validation_set) > 0:
-        print(f'\nValidation on {len(validation_set)} images never seen')
-        evaluate(model, validation_set, device)
+    print(f'\nValidation on {len(validation_set)} images never seen')
+    evaluate(model, validation_set, device)
 
     torch.save({'classes': train_set.classes,
                 'model': model.cpu().state_dict()},

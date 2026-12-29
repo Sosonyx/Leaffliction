@@ -65,7 +65,10 @@ def main():
     model, classes = load_model(args.learnings)
 
     if os.path.isdir(args.path):
-        folder = ImageFolder(args.path, TO_TENSOR, allow_empty=True)
+        try:
+            folder = ImageFolder(args.path, TO_TENSOR)
+        except FileNotFoundError:
+            sys.exit(f'Error: {args.path} has an empty class or no class')
         if folder.classes != classes:
             sys.exit(f'Error: {args.path} must contain the folders: '
                      + ', '.join(classes))

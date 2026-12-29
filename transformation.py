@@ -2,8 +2,6 @@ import cv2 as cv
 import argparse
 import os
 import matplotlib.pyplot as plt
-from torchvision import transforms
-from PIL import Image
 import numpy as np
 
 from pathlib import Path
@@ -12,10 +10,11 @@ from pathlib import Path
 def perform_blur(img):
 
     img_copy = img.copy()
-    
+
     gray_img = cv.cvtColor(img_copy, cv.COLOR_BGR2GRAY)
     blurred_img = cv.GaussianBlur(gray_img, (5, 5), 1)
-    treshold_img = cv.threshold(blurred_img, 127, 255, cv.THRESH_BINARY_INV + cv.THRESH_OTSU)[1]
+    treshold_img = cv.threshold(
+        blurred_img, 127, 255, cv.THRESH_BINARY_INV + cv.THRESH_OTSU)[1]
     return treshold_img
 
 
@@ -31,6 +30,7 @@ def perform_mask(img):
     result[masked_img == 255] = img_copy[masked_img == 255]
     return result
 
+
 def perform_roi(img):
     img_copy = img.copy()
     HVS_img = cv.cvtColor(img_copy, cv.COLOR_BGR2HSV)
@@ -39,7 +39,8 @@ def perform_roi(img):
     Green_UB = np.array([100, 255, 255])
     masked_img = cv.inRange(HVS_img, Green_LB, Green_UB, cv.THRESH_BINARY)
 
-    countours, _ = cv.findContours(masked_img, cv.RETR_TREE, cv.CHAIN_APPROX_SIMPLE)
+    countours, _ = cv.findContours(
+        masked_img, cv.RETR_TREE, cv.CHAIN_APPROX_SIMPLE)
     roi_img = cv.drawContours(img_copy, countours, -1, (0, 255, 0), 5)
     return roi_img
 
@@ -52,8 +53,8 @@ def perform_analyze(img):
     Green_UB = np.array([100, 255, 255])
     masked_img = cv.inRange(HVS_img, Green_LB, Green_UB, cv.THRESH_BINARY)
 
-    
-    countours, _ = cv.findContours(masked_img, cv.RETR_TREE, cv.CHAIN_APPROX_SIMPLE)
+    countours, _ = cv.findContours(
+        masked_img, cv.RETR_TREE, cv.CHAIN_APPROX_SIMPLE)
 
     try:
         leaf_countour = max(countours, key=cv.contourArea)
@@ -74,8 +75,10 @@ def perform_analyze(img):
         if cv.pointPolygonTest(leaf_countour, (cx, cy), False) >= 0:
             filtered_countours.append(countour)
 
-    full_countours_img = cv.drawContours(img_copy, filtered_countours, -1, (0, 0, 255), 2)
-    leaf_countour_img = cv.drawContours(full_countours_img, [leaf_countour], -1, (255, 0, 255), 3)
+    full_countours_img = cv.drawContours(
+        img_copy, filtered_countours, -1, (0, 0, 255), 2)
+    leaf_countour_img = cv.drawContours(
+        full_countours_img, [leaf_countour], -1, (255, 0, 255), 3)
 
     M = cv.moments(leaf_countour)
     if M['m00'] != 0:
@@ -120,11 +123,11 @@ def perform_analyze(img):
         int(cy + minor_projection.max() * vy)
     )
 
-
     cv.line(leaf_countour_img, major_start, major_end, (255, 0, 255), 8)
     cv.line(leaf_countour_img, minor_start, minor_end, (255, 0, 255), 8)
 
     return leaf_countour_img
+
 
 def perform_landmarks(img):
     img_copy = img.copy()
@@ -153,8 +156,8 @@ def perform_landmarks(img):
 
 
 Transformations = {
-	'blur': lambda img: perform_blur(img),
-	'mask': lambda img: perform_mask(img),
+    'blur': lambda img: perform_blur(img),
+    'mask': lambda img: perform_mask(img),
     'roi': lambda img: perform_roi(img),
     'analyze': lambda img: perform_analyze(img),
     'pseudolandmarks': lambda img: perform_landmarks(img)
@@ -175,13 +178,15 @@ def single_transformation(image, destination):
         created_files.append(filename)
     return created_files
 
+
 def get_destination_path(path, destination):
-    
+
     path_without_extension = path.rsplit('.', 1)[0]
     filename = path_without_extension.rsplit('/', 1)[-1]
-    
+
     destination_path = destination + '/' + filename
     return destination_path
+
 
 def transformation(path, destination):
 
@@ -210,12 +215,14 @@ def transformation(path, destination):
                 print(f"Transforming images in {file}...")
                 for image_file in Path(file).glob('*.JPG'):
                     image = cv.imread(image_file)
-                    destination_path = get_destination_path(str(image_file), destination)
+                    destination_path = get_destination_path(
+                        str(image_file), destination)
                     single_transformation(image, destination_path)
     else:
         print(f"Invalid path: {path}! Provide an image file or directory.")
 
         return []
+
 
 def main(path=None):
 
@@ -223,7 +230,7 @@ def main(path=None):
     args.add_argument("-src", "--source", type=str,
                       help="Path to the image or folder.")
     args.add_argument("-dst", "--destination", type=str,
-                      help = "Destination for the transformed images")
+                      help="Destination for the transformed images")
     args = args.parse_args()
 
     if args.source is None:
@@ -231,11 +238,11 @@ def main(path=None):
         return
 
     if args.destination is None or not Path(args.destination).is_dir():
-        print("Missing or invalid destination. Please provide the destination for the created images.")
+        print("Missing or invalid destination. "
+              "Please provide the destination for the created images.")
         return
 
-    created_files=transformation(args.source, args.destination)
-
+    created_files = transformation(args.source, args.destination)
 
     if not created_files:
         return
@@ -252,7 +259,6 @@ def main(path=None):
             x = 0
             y += 1
     plt.show()
-
 
 
 if __name__ == "__main__":
